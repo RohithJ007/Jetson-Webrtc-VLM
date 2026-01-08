@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>3D Print Monitor - WebRTC + Moondream VLM</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            margin: 0;
+            padding: 20px;
+            color: #333;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+        
+        .header h1 {
+            margin: 0;
+            font-size: 2em;
+        }
+        
+        .header p {
+            margin: 10px 0 0 0;
+            opacity: 0.9;
+        }
+        
+        .content {
+            padding: 30px;
+        }
+        
+        .video-section {
+            background: #000;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-bottom: 20px;
+            position: relative;
+        }
+        
+        video, canvas {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+        
+        .status-badge {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-weight: bold;
+            font-size: 14px;
+            background: rgba(0,0,0,0.7);
+            color: white;
+        }
+        
+        .status-badge.connected { background: rgba(76, 175, 80, 0.9); }
+        .status-badge.connecting { background: rgba(255, 152, 0, 0.9); }
+        .status-badge.disconnected { background: rgba(244, 67, 54, 0.9); }
+        
+        .controls {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        
+        button {
+            padding: 15px 25px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            border: none;
+            border-radius: 8px;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        button:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+        
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        
+        .btn-success {
+            background: linear-gradient(135deg, #56ab2f 0%, #a8e063 100%);
+            color: white;
+        }
+        
+        .btn-warning {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+        }
+        
+        .btn-info {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+        }
+        
+        .prompt-selector {
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #f5f5f5;
+            border-radius: 8px;
+        }
+        
+        .prompt-selector label {
+            display: block;
+            font-weight: bold;
+            margin-bottom: 8px;
+            color: #666;
+        }
+        
+        .prompt-selector select {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+            background: white;
+        }
+        
+        .results {
+            background: #f9f9f9;
+            border-radius: 10px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+        
+        .result-item {
+            background: white;
+            border-left: 4px solid #667eea;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-radius: 5px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        
+        .result-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .result-status {
+            padding: 5px 15px;
+            border-radius: 15px;
+            font-weight: bold;
+            font-size: 12px;
+        }
+        
+        .status-ok { background: #4caf50; color: white; }
+        .status-problems { background: #ff9800; color: white; }
+        .status-critical { background: #f44336; color: white; }
+        
+        .result-description {
+            color: #555;
+            line-height: 1.6;
+        }
+        
+        .result-meta {
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid #eee;
+            font-size: 12px;
+            color: #999;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #667eea;
+            font-weight: bold;
+        }
+        
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+        }
+        
+        .stat-value {
+            font-size: 2em;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+        
+        .stat-label {
+            font-size: 0.9em;
+            opacity: 0.9;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🖨️ 3D Print Monitor</h1>
+            <p>WebRTC Camera Feed + Moondream VLM Analysis</p>
+        </div>
+        
+        <div class="content">
+            <!-- Stats -->
+            <div class="stats">
+                <div class="stat-card">
+                    <div class="stat-label">Analyses</div>
+                    <div class="stat-value" id="analysisCount">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Problems Found</div>
+                    <div class="stat-value" id="problemCount">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Avg Time</div>
+                    <div class="stat-value" id="avgTime">-</div>
+                </div>
+            </div>
+            
+            <!-- Video Section -->
+            <div class="video-section">
+                <video id="video" autoplay playsinline muted></video>
+                <canvas id="canvas" style="display:none;"></canvas>
+                <div class="status-badge disconnected" id="connectionStatus">Disconnected</div>
+            </div>
+            
+            <!-- Controls -->
+            <div class="controls">
+                <button class="btn-primary" id="connectBtn" onclick="connectCamera()">🎥 Connect Camera</button>
+                <button class="btn-success" id="analyzeBtn" onclick="analyzeFrame()" disabled>🔍 Analyze Now</button>
+                <button class="btn-warning" id="autoBtn" onclick="toggleAuto()" disabled>⏱️ Auto Monitor</button>
+                <button class="btn-info" onclick="clearResults()">🗑️ Clear Results</button>
+            </div>
+            
+            <!-- Prompt Selector -->
+            <div class="prompt-selector">
+                <label for="promptType">Analysis Type:</label>
+                <select id="promptType">
+                    <option value="general_topdown">General Top-Down Analysis</option>
+                    <option value="active_printing">Active Printing Check</option>
+                    <option value="active_first_layer">First Layer Check</option>
+                    <option value="active_safety">Safety Check</option>
+                    <option value="idle_inspection">Idle/Completed Print Inspection</option>
+                    <option value="idle_quality">Quality Assessment</option>
+                </select>
+            </div>
+            
+            <!-- Results -->
+            <div class="results">
+                <h2>Analysis Results</h2>
+                <div id="resultsContainer">
+                    <p style="text-align: center; color: #999;">No analyses yet. Connect camera and click "Analyze Now"</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const JETSON_IP = "192.168.201.96";
+        const JETSON_PORT = "8080";
+        const OFFER_URL = `http://${JETSON_IP}:${JETSON_PORT}/offer`;
+        const ANALYSIS_URL = "/analyze";
+        
+        const pc = new RTCPeerConnection();
+        let autoMonitoring = false;
+        let autoInterval = null;
+        let analysisCount = 0;
+        let problemCount = 0;
+        let totalTime = 0;
+        
+        // Update connection status
+        pc.addEventListener('iceconnectionstatechange', () => {
+            const status = document.getElementById('connectionStatus');
+            const state = pc.iceConnectionState;
+            
+            if (state === 'connected') {
+                status.className = 'status-badge connected';
+                status.textContent = '🟢 Connected';
+                document.getElementById('analyzeBtn').disabled = false;
+                document.getElementById('autoBtn').disabled = false;
+            } else if (state === 'connecting' || state === 'checking') {
+                status.className = 'status-badge connecting';
+                status.textContent = '🟡 Connecting...';
+            } else {
+                status.className = 'status-badge disconnected';
+                status.textContent = '🔴 Disconnected';
+                document.getElementById('analyzeBtn').disabled = true;
+                document.getElementById('autoBtn').disabled = true;
+            }
+        });
+        
+        // Receive video track
+        pc.addEventListener('track', function(evt) {
+            if (evt.track.kind == 'video') {
+                document.getElementById('video').srcObject = evt.streams[0];
+            }
+        });
+        
+        async function connectCamera() {
+            const btn = document.getElementById('connectBtn');
+            btn.disabled = true;
+            btn.textContent = '🔄 Connecting...';
+            
+            try {
+                pc.addTransceiver('video', {direction: 'recvonly'});
+                const offer = await pc.createOffer();
+                await pc.setLocalDescription(offer);
+                
+                const response = await fetch(OFFER_URL, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        sdp: pc.localDescription.sdp,
+                        type: pc.localDescription.type
+                    }),
+                    headers: {'Content-Type': 'application/json'}
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`Server returned ${response.status}`);
+                }
+                
+                const answer = await response.json();
+                await pc.setRemoteDescription(answer);
+                btn.textContent = '✅ Connected';
+                
+            } catch (e) {
+                alert('Failed to connect: ' + e.message);
+                btn.disabled = false;
+                btn.textContent = '🎥 Connect Camera';
+            }
+        }
+        
+        async function analyzeFrame() {
+            const btn = document.getElementById('analyzeBtn');
+            const video = document.getElementById('video');
+            const canvas = document.getElementById('canvas');
+            const ctx = canvas.getContext('2d');
+            
+            // Capture frame
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            ctx.drawImage(video, 0, 0);
+            
+            // Convert to base64
+            const imageData = canvas.toDataURL('image/jpeg', 0.9);
+            
+            // Show loading
+            const resultsContainer = document.getElementById('resultsContainer');
+            const loadingDiv = document.createElement('div');
+            loadingDiv.className = 'loading';
+            loadingDiv.innerHTML = '<div class="spinner"></div>Analyzing with Moondream VLM...';
+            resultsContainer.insertBefore(loadingDiv, resultsContainer.firstChild);
+            
+            btn.disabled = true;
+            
+            try {
+                const promptType = document.getElementById('promptType').value;
+                
+                const response = await fetch(ANALYSIS_URL, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        image: imageData,
+                        prompt_type: promptType
+                    })
+                });
+                
+                const result = await response.json();
+                
+                // Remove loading
+                loadingDiv.remove();
+                
+                // Update stats
+                analysisCount++;
+                if (!result.print_is_ok) problemCount++;
+                totalTime += result.inference_time;
+                
+                document.getElementById('analysisCount').textContent = analysisCount;
+                document.getElementById('problemCount').textContent = problemCount;
+                document.getElementById('avgTime').textContent = (totalTime / analysisCount).toFixed(1) + 's';
+                
+                // Display result
+                displayResult(result);
+                
+            } catch (e) {
+                loadingDiv.remove();
+                alert('Analysis failed: ' + e.message);
+            }
+            
+            btn.disabled = false;
+        }
+        
+        function displayResult(result) {
+            const resultsContainer = document.getElementById('resultsContainer');
+            
+            // Clear placeholder if exists
+            if (resultsContainer.querySelector('p')) {
+                resultsContainer.innerHTML = '';
+            }
+            
+            const resultDiv = document.createElement('div');
+            resultDiv.className = 'result-item';
+            
+            const statusClass = result.status === 'OK' ? 'status-ok' : 
+                              result.status === 'CRITICAL' ? 'status-critical' : 'status-problems';
+            
+            const timestamp = new Date(result.timestamp).toLocaleTimeString();
+            
+            resultDiv.innerHTML = `
+                <div class="result-header">
+                    <strong>#${result.analysis_number} - ${timestamp}</strong>
+                    <span class="result-status ${statusClass}">${result.status}</span>
+                </div>
+                <div class="result-description">${result.description}</div>
+                <div class="result-meta">
+                    Analysis Time: ${result.inference_time.toFixed(2)}s | 
+                    Type: ${result.prompt_type.replace(/_/g, ' ').toUpperCase()}
+                </div>
+            `;
+            
+            resultsContainer.insertBefore(resultDiv, resultsContainer.firstChild);
+        }
+        
+        function toggleAuto() {
+            const btn = document.getElementById('autoBtn');
+            autoMonitoring = !autoMonitoring;
+            
+            if (autoMonitoring) {
+                btn.textContent = '⏸️ Stop Auto';
+                btn.className = 'btn-warning';
+                autoInterval = setInterval(analyzeFrame, 30000); // Every 30 seconds
+                analyzeFrame(); // Start immediately
+            } else {
+                btn.textContent = '⏱️ Auto Monitor';
+                btn.className = 'btn-info';
+                if (autoInterval) clearInterval(autoInterval);
+            }
+        }
+        
+        function clearResults() {
+            if (confirm('Clear all results?')) {
+                document.getElementById('resultsContainer').innerHTML = 
+                    '<p style="text-align: center; color: #999;">No analyses yet. Connect camera and click "Analyze Now"</p>';
+                analysisCount = 0;
+                problemCount = 0;
+                totalTime = 0;
+                document.getElementById('analysisCount').textContent = '0';
+                document.getElementById('problemCount').textContent = '0';
+                document.getElementById('avgTime').textContent = '-';
+            }
+        }
+    </script>
+</body>
+</html>

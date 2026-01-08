@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VLM Integration - 3D Print Monitor</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #fff;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        /* Header */
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            color: rgba(255, 255, 255, 0.8);
+            font-size: 1.1rem;
+        }
+
+        .endpoint-status {
+            display: inline-block;
+            padding: 8px 16px;
+            border-radius: 20px;
+            border: 2px solid #4caf50;
+            margin-top: 10px;
+            font-size: 0.9rem;
+            background: rgba(76, 175, 80, 0.2);
+        }
+
+        .endpoint-status.not-configured {
+            border-color: #ff9800;
+            background: rgba(255, 152, 0, 0.2);
+        }
+
+        /* Settings Panel */
+        .settings-panel {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+            color: #333;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .settings-panel h3 {
+            margin-bottom: 15px;
+            color: #667eea;
+        }
+
+        .settings-row {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+            align-items: center;
+        }
+
+        .settings-row input {
+            flex: 1;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 1rem;
+        }
+
+        .settings-row button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 1rem;
+            transition: all 0.3s;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #5568d3;
+        }
+
+        .btn-secondary {
+            background: #4caf50;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #45a049;
+        }
+
+        .status-chip {
+            display: inline-block;
+            padding: 6px 12px;
+            border-radius: 16px;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+
+        .status-chip.success {
+            background: #4caf50;
+            color: white;
+        }
+
+        .status-chip.error {
+            background: #f44336;
+            color: white;
+        }
+
+        /* Main Content */
+        .content-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        @media (max-width: 1024px) {
+            .content-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .panel {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 12px;
+            padding: 20px;
+            color: #333;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .panel-header h2 {
+            color: #667eea;
+            font-size: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .live-badge {
+            background: #f44336;
+            color: white;
+            padding: 4px 12px;
+            border-radius: 16px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        /* Video Feed */
+        .video-container {
+            position: relative;
+            background: #000;
+            border-radius: 8px;
+            overflow: hidden;
+            aspect-ratio: 16/9;
+            margin-bottom: 15px;
+        }
+
+        .video-container img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        .video-placeholder {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: #666;
+        }
+
+        .video-placeholder .icon {
+            font-size: 4rem;
+            margin-bottom: 20px;
+        }
+
+        .video-controls {
+            display: flex;
+            gap: 10px;
+        }
+
+        .video-controls button {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 1rem;
+            transition: all 0.3s;
+        }
+
+        .btn-start {
+            background: #4caf50;
+            color: white;
+        }
+
+        .btn-start:hover {
+            background: #45a049;
+        }
+
+        .btn-stop {
+            background: #f44336;
+            color: white;
+        }
+
+        .btn-stop:hover {
+            background: #da190b;
+        }
+
+        .btn-analyze {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-analyze:hover {
+            background: #5568d3;
+        }
+
+        /* Inference Results */
+        .results-section {
+            max-height: 600px;
+            overflow-y: auto;
+        }
+
+        .timestamp {
+            color: #666;
+            font-size: 0.85rem;
+            margin-bottom: 15px;
+        }
+
+        .anomaly-card {
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            font-weight: 600;
+            text-align: center;
+        }
+
+        .anomaly-card.normal {
+            background: #4caf50;
+            color: white;
+        }
+
+        .anomaly-card.anomaly {
+            background: #f44336;
+            color: white;
+        }
+
+        .detections-list {
+            margin-bottom: 15px;
+        }
+
+        .detection-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            background: #f5f5f5;
+            border-radius: 6px;
+            margin-bottom: 8px;
+        }
+
+        .detection-label {
+            font-weight: 500;
+        }
+
+        .confidence-chip {
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: white;
+        }
+
+        .confidence-high {
+            background: #4caf50;
+        }
+
+        .confidence-medium {
+            background: #ff9800;
+        }
+
+        .confidence-low {
+            background: #f44336;
+        }
+
+        .labels-row {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+        }
+
+        .label-chip {
+            padding: 6px 12px;
+            border: 2px solid #667eea;
+            border-radius: 16px;
+            color: #667eea;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+
+        .inference-time {
+            color: #666;
+            font-size: 0.9rem;
+            margin-bottom: 15px;
+        }
+
+        .raw-json {
+            background: #f5f5f5;
+            padding: 15px;
+            border-radius: 8px;
+            overflow-x: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 0.85rem;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        /* Info Footer */
+        .info-footer {
+            background: rgba(33, 150, 243, 0.2);
+            border-left: 4px solid #2196f3;
+            padding: 15px;
+            border-radius: 8px;
+            color: white;
+        }
+
+        .info-footer strong {
+            display: block;
+            margin-bottom: 5px;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #666;
+        }
+
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <h1>🖨️ VLM Integration</h1>
+            <p>Live camera feed and AI inference from external VLM device</p>
+            <div id="endpointStatus" class="endpoint-status not-configured">
+                Not Configured
+            </div>
+        </div>
+
+        <!-- Settings Panel -->
+        <div class="settings-panel">
+            <h3>⚙️ VLM Endpoint Configuration</h3>
+            <div class="settings-row">
+                <input type="text" id="endpointInput" placeholder="http://localhost:5000" value="http://localhost:5000">
+                <button class="btn-primary" onclick="saveEndpoint()">💾 Save</button>
+                <button class="btn-secondary" onclick="testConnection()">🔌 Test Connection</button>
+            </div>
+            <div id="connectionStatus"></div>
+        </div>
+
+        <!-- Main Content Grid -->
+        <div class="content-grid">
+            <!-- Camera Feed Panel -->
+            <div class="panel">
+                <div class="panel-header">
+                    <h2>📹 Camera Feed</h2>
+                    <span id="liveBadge" class="live-badge" style="display: none;">LIVE</span>
+                </div>
+                
+                <div class="video-container" id="videoContainer">
+                    <div class="video-placeholder">
+                        <div class="icon">📷</div>
+                        <p>Click "Start Stream" to begin</p>
+                    </div>
+                </div>
+                
+                <div class="video-controls">
+                    <button id="startBtn" class="btn-start" onclick="startStream()">▶️ Start Stream</button>
+                    <button id="stopBtn" class="btn-stop" onclick="stopStream()" style="display: none;">⏹️ Stop</button>
+                    <button class="btn-analyze" onclick="analyzeNow()">🔍 Analyze Now</button>
+                </div>
+            </div>
+
+            <!-- Inference Results Panel -->
+            <div class="panel">
+                <div class="panel-header">
+                    <h2>👁️ Inference Results</h2>
+                </div>
+                
+                <div class="results-section" id="resultsSection">
+                    <div class="loading">
+                        <p>Waiting for analysis...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Info Footer -->
+        <div class="info-footer">
+            <strong>📡 Current Endpoint:</strong>
+            <span id="currentEndpoint">Not configured</span><br>
+            <strong>Expected API paths:</strong> /health, /stream, /latest, /analyze
+        </div>
+    </div>
+
+    <script>
+        let endpoint = localStorage.getItem('pm_vlm_endpoint') || 'http://localhost:5000';
+        let isStreaming = false;
+        let pollingInterval = null;
+
+        // Initialize
+        document.getElementById('endpointInput').value = endpoint;
+        document.getElementById('currentEndpoint').textContent = endpoint;
+        updateEndpointStatus();
+
+        function saveEndpoint() {
+            endpoint = document.getElementById('endpointInput').value.trim();
+            if (!endpoint.startsWith('http')) {
+                endpoint = 'http://' + endpoint;
+            }
+            localStorage.setItem('pm_vlm_endpoint', endpoint);
+            document.getElementById('currentEndpoint').textContent = endpoint;
+            alert('✅ Endpoint saved!');
+            updateEndpointStatus();
+        }
+
+        async function testConnection() {
+            const statusDiv = document.getElementById('connectionStatus');
+            statusDiv.innerHTML = '<div class="spinner"></div>';
+            
+            try {
+                const start = Date.now();
+                const response = await fetch(`${endpoint}/health`, { 
+                    signal: AbortSignal.timeout(5000) 
+                });
+                const latency = Date.now() - start;
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    statusDiv.innerHTML = `<span class="status-chip success">✅ OK (${latency}ms) - Model: ${data.model}</span>`;
+                    updateEndpointStatus(true);
+                } else {
+                    statusDiv.innerHTML = `<span class="status-chip error">❌ Failed (HTTP ${response.status})</span>`;
+                    updateEndpointStatus(false);
+                }
+            } catch (error) {
+                statusDiv.innerHTML = `<span class="status-chip error">❌ Failed: ${error.message}</span>`;
+                updateEndpointStatus(false);
+            }
+        }
+
+        function updateEndpointStatus(connected = null) {
+            const statusEl = document.getElementById('endpointStatus');
+            if (connected === true) {
+                statusEl.textContent = '✅ Connected';
+                statusEl.className = 'endpoint-status';
+            } else if (connected === false) {
+                statusEl.textContent = '❌ Connection Failed';
+                statusEl.className = 'endpoint-status not-configured';
+            } else {
+                statusEl.textContent = '⚠️ Not Tested';
+                statusEl.className = 'endpoint-status not-configured';
+            }
+        }
+
+        function startStream() {
+            isStreaming = true;
+            
+            // Update UI
+            document.getElementById('startBtn').style.display = 'none';
+            document.getElementById('stopBtn').style.display = 'block';
+            document.getElementById('liveBadge').style.display = 'block';
+            
+            // Load stream
+            const videoContainer = document.getElementById('videoContainer');
+            videoContainer.innerHTML = `<img src="${endpoint}/stream" alt="Live Stream" onerror="handleStreamError()">`;
+            
+            // Start polling for results
+            startPolling();
+        }
+
+        function stopStream() {
+            isStreaming = false;
+            
+            // Update UI
+            document.getElementById('startBtn').style.display = 'block';
+            document.getElementById('stopBtn').style.display = 'none';
+            document.getElementById('liveBadge').style.display = 'none';
+            
+            // Stop stream
+            const videoContainer = document.getElementById('videoContainer');
+            videoContainer.innerHTML = `
+                <div class="video-placeholder">
+                    <div class="icon">📷</div>
+                    <p>Stream stopped</p>
+                </div>
+            `;
+            
+            // Stop polling
+            stopPolling();
+        }
+
+        function handleStreamError() {
+            const videoContainer = document.getElementById('videoContainer');
+            videoContainer.innerHTML = `
+                <div class="video-placeholder">
+                    <div class="icon">❌</div>
+                    <p>Failed to load stream</p>
+                    <p style="font-size: 0.85rem; color: #999;">Check WebRTC camera at ${endpoint}/stream</p>
+                </div>
+            `;
+        }
+
+        async function analyzeNow() {
+            try {
+                const response = await fetch(`${endpoint}/analyze`, { method: 'POST' });
+                if (response.ok) {
+                    const result = await response.json();
+                    updateResults(result);
+                }
+            } catch (error) {
+                console.error('Analysis error:', error);
+            }
+        }
+
+        function startPolling() {
+            if (pollingInterval) clearInterval(pollingInterval);
+            
+            pollingInterval = setInterval(async () => {
+                try {
+                    const response = await fetch(`${endpoint}/latest`);
+                    if (response.ok) {
+                        const result = await response.json();
+                        updateResults(result);
+                    }
+                } catch (error) {
+                    console.error('Polling error:', error);
+                }
+            }, 500);
+        }
+
+        function stopPolling() {
+            if (pollingInterval) {
+                clearInterval(pollingInterval);
+                pollingInterval = null;
+            }
+        }
+
+        function updateResults(data) {
+            const resultsSection = document.getElementById('resultsSection');
+            
+            const timestamp = new Date(data.timestamp).toLocaleTimeString();
+            const anomalyClass = data.anomaly ? 'anomaly' : 'normal';
+            const anomalyText = data.anomaly ? 'ANOMALY DETECTED' : 'NORMAL';
+            
+            let detectionsHTML = '';
+            if (data.detections && data.detections.length > 0) {
+                detectionsHTML = '<div class="detections-list"><h4>Detections:</h4>';
+                data.detections.forEach(det => {
+                    const conf = (det.confidence * 100).toFixed(0);
+                    const confClass = conf >= 80 ? 'confidence-high' : conf >= 50 ? 'confidence-medium' : 'confidence-low';
+                    detectionsHTML += `
+                        <div class="detection-item">
+                            <span class="detection-label">${det.label}</span>
+                            <span class="confidence-chip ${confClass}">${conf}%</span>
+                        </div>
+                    `;
+                });
+                detectionsHTML += '</div>';
+            }
+            
+            let labelsHTML = '';
+            if (data.labels && data.labels.length > 0) {
+                labelsHTML = '<div class="labels-row">';
+                data.labels.forEach(label => {
+                    labelsHTML += `<span class="label-chip">${label}</span>`;
+                });
+                labelsHTML += '</div>';
+            }
+            
+            resultsSection.innerHTML = `
+                <div class="timestamp">Last update: ${timestamp}</div>
+                
+                <div class="anomaly-card ${anomalyClass}">
+                    ${anomalyText}
+                    <div style="font-size: 0.9rem; margin-top: 5px;">
+                        Confidence: ${(data.confidence * 100).toFixed(0)}%
+                    </div>
+                </div>
+                
+                ${detectionsHTML}
+                
+                ${labelsHTML}
+                
+                <div class="inference-time">
+                    ⚡ Inference time: ${data.inference_time ? data.inference_time.toFixed(1) : '0'}ms
+                </div>
+                
+                <details>
+                    <summary style="cursor: pointer; font-weight: 600; margin-bottom: 10px;">📄 Raw JSON</summary>
+                    <div class="raw-json">
+                        <pre>${JSON.stringify(data, null, 2)}</pre>
+                    </div>
+                </details>
+            `;
+        }
+    </script>
+</body>
+</html>

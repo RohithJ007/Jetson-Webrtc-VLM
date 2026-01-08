@@ -1,0 +1,26 @@
+# WebRTC VLM 3D Print Monitoring - Dependencies
+# Install with: pip install -r requirements.txt
+
+# Core ML/AI
+torch>=2.0.0
+transformers>=4.35.0
+pillow>=9.0.0
+
+# Web Server
+flask>=2.3.0
+flask-cors>=4.0.0
+
+# Image Processing
+opencv-python>=4.8.0
+numpy>=1.24.0
+
+# HTTP Client
+requests>=2.31.0
+
+# Optional: For better performance
+# accelerate>=0.24.0
+# bitsandbytes>=0.41.0
+
+# Optional: For WebRTC (if running WebRTC server)
+# aiortc>=1.6.0
+# aiohttp>=3.9.0

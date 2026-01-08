@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VLM 3D Print Analyzer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            margin: 0 0 10px 0;
+            font-size: 2.5em;
+        }
+
+        .header p {
+            margin: 0;
+            opacity: 0.9;
+            font-size: 1.1em;
+        }
+
+        .content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            padding: 30px;
+        }
+
+        @media (max-width: 900px) {
+            .content {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .section {
+            background: #f8f9fa;
+            border-radius: 12px;
+            padding: 20px;
+        }
+
+        .section h2 {
+            color: #667eea;
+            margin-bottom: 20px;
+            font-size: 1.5em;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        /* Video Section */
+        .video-container {
+            position: relative;
+            background: #000;
+            border-radius: 8px;
+            overflow: hidden;
+            margin-bottom: 20px;
+            min-height: 400px;
+        }
+
+        video {
+            width: 100%;
+            height: auto;
+            display: block;
+            max-height: 600px;
+            object-fit: contain;
+        }
+
+        .video-overlay {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            padding: 8px 16px;
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            border-radius: 20px;
+            font-weight: bold;
+        }
+
+        .camera-status {
+            padding: 10px;
+            border-radius: 8px;
+            text-align: center;
+            font-weight: bold;
+            margin-bottom: 15px;
+        }
+
+        .camera-status.active {
+            background: #4caf50;
+            color: white;
+        }
+
+        .camera-status.inactive {
+            background: #ff9800;
+            color: white;
+        }
+
+        /* Controls */
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            flex: 1;
+            min-width: 140px;
+            padding: 15px 20px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            border: none;
+            border-radius: 8px;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        button:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-success {
+            background: #4caf50;
+            color: white;
+        }
+
+        .btn-danger {
+            background: #f44336;
+            color: white;
+        }
+
+        .btn-analyze {
+            background: linear-gradient(135deg, #ff9800 0%, #ff5722 100%);
+            color: white;
+            font-size: 18px;
+            padding: 20px;
+        }
+
+        /* Captured Frame */
+        .captured-frame {
+            background: #000;
+            border-radius: 8px;
+            overflow: hidden;
+            margin-bottom: 20px;
+            min-height: 200px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #888;
+        }
+
+        .captured-frame img {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        /* Analysis Results */
+        .analysis-results {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            margin-top: 20px;
+            display: none;
+        }
+
+        .analysis-results.show {
+            display: block;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-weight: bold;
+            margin-bottom: 15px;
+        }
+
+        .status-normal {
+            background: #4caf50;
+            color: white;
+        }
+
+        .status-anomaly {
+            background: #ff9800;
+            color: white;
+        }
+
+        .status-critical {
+            background: #f44336;
+            color: white;
+        }
+
+        .result-item {
+            padding: 10px;
+            margin-bottom: 10px;
+            background: #f8f9fa;
+            border-left: 4px solid #667eea;
+            border-radius: 4px;
+        }
+
+        .result-item strong {
+            color: #667eea;
+        }
+
+        .description-box {
+            background: #f1f3f5;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+            line-height: 1.6;
+            color: #333;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 30px;
+            color: #667eea;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .timestamp {
+            color: #888;
+            font-size: 0.9em;
+            margin-top: 10px;
+        }
+
+        .confidence-bar {
+            width: 100%;
+            height: 10px;
+            background: #e0e0e0;
+            border-radius: 5px;
+            overflow: hidden;
+            margin-top: 10px;
+        }
+
+        .confidence-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4caf50, #8bc34a);
+            transition: width 0.3s;
+        }
+
+        .camera-select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #667eea;
+            border-radius: 8px;
+            font-size: 14px;
+            margin-bottom: 15px;
+            background: white;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🖨️ VLM 3D Print Analyzer</h1>
+            <p>Capture frames from WebRTC camera and analyze with Moondream Vision Language Model</p>
+            <div style="margin-top: 10px; font-size: 0.9em; opacity: 0.8;">
+                📹 WebRTC: 192.168.201.96:8080 | 🤖 Model: Moondream2 on GPU
+            </div>
+        </div>
+
+        <div class="content">
+            <!-- Left Panel - Camera & Capture -->
+            <div class="section">
+                <h2>📹 Camera Feed</h2>
+                
+                <div class="camera-status inactive" id="cameraStatus">
+                    Camera Not Active
+                </div>
+
+                <select class="camera-select" id="cameraSelect">
+                    <option value="">Select Camera...</option>
+                </select>
+
+                <div class="video-container" id="videoContainer">
+                    <video id="videoElement" autoplay playsinline muted></video>
+                    <div class="video-overlay" id="videoOverlay">Ready</div>
+                </div>
+
+                <div class="controls">
+                    <button class="btn-success" id="startBtn" onclick="startCamera()">
+                        🎥 Start Camera
+                    </button>
+                    <button class="btn-danger" id="stopBtn" onclick="stopCamera()" disabled>
+                        ⏹️ Stop Camera
+                    </button>
+                    <button class="btn-primary" id="captureBtn" onclick="captureFrame()" disabled>
+                        📸 Capture Frame
+                    </button>
+                </div>
+            </div>
+
+            <!-- Right Panel - Captured Frame & Analysis -->
+            <div class="section">
+                <h2>🔍 Analysis</h2>
+                
+                <div class="captured-frame" id="capturedFrame">
+                    No frame captured yet
+                </div>
+
+                <button class="btn-analyze" id="analyzeBtn" onclick="analyzeFrame()" disabled>
+                    🤖 Analyze with VLM
+                </button>
+
+                <div class="analysis-results" id="analysisResults">
+                    <div class="loading" id="loadingIndicator">
+                        <div class="spinner"></div>
+                        <p>Analyzing with Vision Language Model...</p>
+                    </div>
+                    
+                    <div id="resultsContent" style="display: none;">
+                        <div class="status-indicator" id="statusIndicator">ANALYZING</div>
+                        
+                        <div class="result-item">
+                            <strong>Confidence:</strong>
+                            <span id="confidence">-</span>
+                            <div class="confidence-bar">
+                                <div class="confidence-fill" id="confidenceFill" style="width: 0%"></div>
+                            </div>
+                        </div>
+
+                        <div class="result-item">
+                            <strong>State:</strong>
+                            <span id="printState">-</span>
+                        </div>
+
+                        <div class="result-item">
+                            <strong>Motion Detected:</strong>
+                            <span id="motionDetected">-</span>
+                        </div>
+
+                        <div class="result-item">
+                            <strong>Inference Time:</strong>
+                            <span id="inferenceTime">-</span>
+                        </div>
+
+                        <div class="description-box">
+                            <strong>Analysis Description:</strong>
+                            <p id="description">-</p>
+                        </div>
+
+                        <div class="timestamp" id="timestamp">-</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const WEBRTC_IP = '192.168.201.96:8080';
+        const SERVER_URL = 'http://localhost:5000';
+        let capturedImageData = null;
+        let streamActive = false;
+        let pc = null; // WebRTC PeerConnection
+
+        function log(msg) {
+            console.log(`[${new Date().toLocaleTimeString()}] ${msg}`);
+        }
+
+        // Get available cameras (WebRTC + Local)
+        async function getCameras() {
+            const select = document.getElementById('cameraSelect');
+            select.innerHTML = '';
+            
+            // Add WebRTC camera option
+            const webrtcOption = document.createElement('option');
+            webrtcOption.value = 'webrtc';
+            webrtcOption.text = `WebRTC Camera (${WEBRTC_IP})`;
+            select.appendChild(webrtcOption);
+            
+            // Add local cameras
+            try {
+                const devices = await navigator.mediaDevices.enumerateDevices();
+                const cameras = devices.filter(device => device.kind === 'videoinput');
+                
+                cameras.forEach((camera, index) => {
+                    const option = document.createElement('option');
+                    option.value = camera.deviceId;
+                    option.text = camera.label || `Local Camera ${index + 1}`;
+                    select.appendChild(option);
+                });
+            } catch (error) {
+                log('Local cameras not available: ' + error);
+            }
+            
+            // Auto-select WebRTC camera
+            select.selectedIndex = 0;
+        }
+
+        // Start camera
+        async function startCamera() {
+            try {
+                const select = document.getElementById('cameraSelect');
+                const selectedCamera = select.value;
+                const video = document.getElementById('videoElement');
+
+                if (selectedCamera === 'webrtc') {
+                    // Use WebRTC connection
+                    log('Initializing WebRTC connection...');
+                    
+                    const OFFER_URL = `http://${WEBRTC_IP}/offer`;
+                    
+                    // Create peer connection
+                    pc = new RTCPeerConnection();
+                    
+                    pc.addEventListener('iceconnectionstatechange', () => {
+                        log('ICE Connection State: ' + pc.iceConnectionState);
+                        document.getElementById('videoOverlay').textContent = pc.iceConnectionState;
+                    });
+                    
+                    pc.addEventListener('track', function(evt) {
+                        log('Track received: ' + evt.track.kind);
+                        if (evt.track.kind === 'video') {
+                            video.srcObject = evt.streams[0];
+                            streamActive = true;
+                            log('Video stream connected!');
+                        }
+                    });
+                    
+                    // Add transceiver to receive video
+                    pc.addTransceiver('video', {direction: 'recvonly'});
+                    
+                    // Create offer
+                    const offer = await pc.createOffer();
+                    await pc.setLocalDescription(offer);
+                    log('Offer created and set locally');
+                    
+                    // Send offer to Jetson
+                    log(`Sending offer to ${OFFER_URL}`);
+                    const response = await fetch(OFFER_URL, {
+                        method: 'POST',
+                        body: JSON.stringify({
+                            sdp: pc.localDescription.sdp,
+                            type: pc.localDescription.type
+                        }),
+                        headers: {
+                            'Content-Type': 'application/json'
+                        }
+                    });
+                    
+                    if (!response.ok) {
+                        throw new Error(`Server returned ${response.status} ${response.statusText}`);
+                    }
+                    
+                    const answer = await response.json();
+                    log('Answer received from server');
+                    await pc.setRemoteDescription(answer);
+                    log('Remote description set - waiting for stream...');
+                    
+                } else {
+                    // Use local camera
+                    if (!selectedCamera) {
+                        alert('Please select a camera first');
+                        return;
+                    }
+
+                    const constraints = {
+                        video: {
+                            deviceId: selectedCamera,
+                            width: { ideal: 1280 },
+                            height: { ideal: 720 }
+                        }
+                    };
+
+                    const stream = await navigator.mediaDevices.getUserMedia(constraints);
+                    video.srcObject = stream;
+                    streamActive = true;
+                }
+
+                // Update UI
+                document.getElementById('cameraStatus').className = 'camera-status active';
+                document.getElementById('cameraStatus').textContent = 'Camera Active';
+                document.getElementById('videoOverlay').textContent = 'Live';
+                document.getElementById('startBtn').disabled = true;
+                document.getElementById('stopBtn').disabled = false;
+                document.getElementById('captureBtn').disabled = false;
+            } catch (error) {
+                console.error('Error starting camera:', error);
+                log('Error: ' + error.message);
+                alert('Failed to start camera: ' + error.message + '\n\nMake sure:\n1. Jetson is running at ' + WEBRTC_IP + '\n2. You can access http://' + WEBRTC_IP + ' in browser');
+            }
+        }
+
+        // Stop camera
+        function stopCamera() {
+            const video = document.getElementById('videoElement');
+            
+            // Close WebRTC connection
+            if (pc) {
+                pc.close();
+                pc = null;
+                log('WebRTC connection closed');
+            }
+            
+            // Stop local stream
+            if (video.srcObject) {
+                video.srcObject.getTracks().forEach(track => track.stop());
+                video.srcObject = null;
+            }
+            
+            streamActive = false;
+
+            // Update UI
+            document.getElementById('cameraStatus').className = 'camera-status inactive';
+            document.getElementById('cameraStatus').textContent = 'Camera Not Active';
+            document.getElementById('videoOverlay').textContent = 'Stopped';
+            document.getElementById('startBtn').disabled = false;
+            document.getElementById('stopBtn').disabled = true;
+            document.getElementById('captureBtn').disabled = true;
+        }
+
+        // Capture frame
+        function captureFrame() {
+            const video = document.getElementById('videoElement');
+            const canvas = document.createElement('canvas');
+            
+            canvas.width = video.videoWidth || 1280;
+            canvas.height = video.videoHeight || 720;
+            
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(video, 0, 0);
+
+            // Convert to image
+            capturedImageData = canvas.toDataURL('image/jpeg', 0.9);
+            
+            const img = document.createElement('img');
+            img.src = capturedImageData;
+            
+            const frameDiv = document.getElementById('capturedFrame');
+            frameDiv.innerHTML = '';
+            frameDiv.appendChild(img);
+            
+            // Enable analyze button
+            document.getElementById('analyzeBtn').disabled = false;
+            
+            log('Frame captured successfully');
+        }
+
+        // Analyze frame with Moondream VLM
+        async function analyzeFrame() {
+            if (!capturedImageData) {
+                alert('Please capture a frame first');
+                return;
+            }
+
+            // Show loading
+            const resultsDiv = document.getElementById('analysisResults');
+            const loadingDiv = document.getElementById('loadingIndicator');
+            const contentDiv = document.getElementById('resultsContent');
+            
+            resultsDiv.classList.add('show');
+            loadingDiv.style.display = 'block';
+            contentDiv.style.display = 'none';
+
+            try {
+                // Convert base64 to blob
+                const base64Response = await fetch(capturedImageData);
+                const blob = await base64Response.blob();
+
+                // Create form data
+                const formData = new FormData();
+                formData.append('image', blob, 'capture.jpg');
+
+                console.log('Sending frame to Moondream VLM for analysis...');
+
+                // Send to server for Moondream analysis
+                const analyzeResponse = await fetch(`${SERVER_URL}/analyze`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!analyzeResponse.ok) {
+                    const errorText = await analyzeResponse.text();
+                    throw new Error(`Server error: ${errorText}`);
+                }
+
+                const result = await analyzeResponse.json();
+                console.log('Analysis result:', result);
+                displayResults(result);
+
+            } catch (error) {
+                console.error('Error analyzing:', error);
+                loadingDiv.innerHTML = `
+                    <p style="color: #f44336; padding: 20px;">
+                        ❌ Analysis failed: ${error.message}<br><br>
+                        Make sure the VLM server is running:<br>
+                        <code>python webrtc_vlm_server.py</code>
+                    </p>
+                `;
+            }
+        }
+
+        // Display analysis results
+        function displayResults(result) {
+            const loadingDiv = document.getElementById('loadingIndicator');
+            const contentDiv = document.getElementById('resultsContent');
+            
+            loadingDiv.style.display = 'none';
+            contentDiv.style.display = 'block';
+
+            // Status indicator
+            const statusIndicator = document.getElementById('statusIndicator');
+            statusIndicator.textContent = result.status || 'ANALYZED';
+            
+            if (result.status === 'CRITICAL') {
+                statusIndicator.className = 'status-indicator status-critical';
+            } else if (result.anomaly) {
+                statusIndicator.className = 'status-indicator status-anomaly';
+            } else {
+                statusIndicator.className = 'status-indicator status-normal';
+            }
+
+            // Confidence
+            const confidence = Math.round((result.confidence || 0) * 100);
+            document.getElementById('confidence').textContent = confidence + '%';
+            document.getElementById('confidenceFill').style.width = confidence + '%';
+
+            // Other fields
+            document.getElementById('printState').textContent = result.labels?.[0] || 'Unknown';
+            document.getElementById('motionDetected').textContent = result.motion_detected ? 'Yes' : 'No';
+            document.getElementById('inferenceTime').textContent = 
+                result.inference_time ? Math.round(result.inference_time) + ' ms' : '-';
+            document.getElementById('description').textContent = result.description || 'No description available';
+            document.getElementById('timestamp').textContent = 
+                'Analyzed at: ' + new Date(result.timestamp).toLocaleString();
+        }
+
+        // Initialize
+        window.addEventListener('load', () => {
+            getCameras();
+        });
+    </script>
+</body>
+</html>
